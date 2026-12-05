@@ -444,3 +444,11 @@ button[disabled] {
 .thread-button { margin: -.6rem 0 1.2rem; }
 .filter-bar { flex-wrap: wrap; }
 .forage-picker select:focus-visible, .thread-button:focus-visible, .forage-panel button:focus-visible { outline: 2px solid #d9c082; outline-offset: 3px; }
+
+/* Session trail: breadcrumbs are optional paths, never tasks. */
+.trail-nav { margin: .8rem 0; padding: .65rem 0; border-top: 1px solid #947c58; }
+.trail-controls, .trail-crumbs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.trail-crumbs { list-style: none; padding: 0; margin: .55rem 0 0; }
+.trail-crumbs li { min-width: 0; max-width: 100%; }
+.trail-crumbs button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.trail-crumbs button[aria-current="step"] { background: #d9c082; color: #2b3d2f; border-color: #d9c082; }

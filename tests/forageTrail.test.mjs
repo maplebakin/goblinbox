@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyTrail, appendStep, jumpToStep, currentStep, trailAnchors } from '../src/utils/forageTrail.js';
+const root={mode:'forgotten',picks:[{id:'a',reason:'old'}]};
+const thread={mode:'related',anchorId:'a',picks:[{id:'b',reason:'shared words'}]};
+const deadEnd={mode:'related',anchorId:'b',picks:[]};
+const path=()=>appendStep(appendStep(appendStep(emptyTrail(),root),thread),deadEnd);
+test('empty trail has no current step',()=>assert.equal(currentStep(emptyTrail()),null));
+test('back and forward preserve original ranked picks and reasons',()=>{const t=path();assert.deepEqual(currentStep(jumpToStep(t,0)).picks,root.picks);assert.deepEqual(currentStep(jumpToStep(jumpToStep(t,0),1)).picks,thread.picks);});
+test('branching after going back removes only the forward branch',()=>{const t=path();const fork=appendStep(jumpToStep(t,0),{mode:'related',anchorId:'c',picks:[]});assert.equal(fork.steps.length,2);assert.equal(currentStep(fork).anchorId,'c');assert.equal(t.steps.length,3);});
+test('dead ends still support navigation',()=>{const t=path();assert.deepEqual(currentStep(t).picks,[]);assert.equal(currentStep(jumpToStep(t,1)).anchorId,'a');});
+test('visited anchors reflect the active path, not forward history',()=>{const t=path();assert.deepEqual([...trailAnchors(t)],['a','b']);assert.deepEqual([...trailAnchors(jumpToStep(t,1))],['a']);assert.equal(trailAnchors(jumpToStep(t,0)).size,0);});
+test('invalid indices do not change state',()=>{const t=path();for(const i of [-1,99,1.5,NaN])assert.equal(jumpToStep(t,i),t);});
+test('stored result snapshots are independent of input objects',()=>{const input={mode:'forgotten',picks:[{id:'a',reason:'first'}]};const t=appendStep(emptyTrail(),input);input.picks[0].reason='changed';assert.equal(currentStep(t).picks[0].reason,'first');});

@@ -17,6 +17,10 @@ GoblinBox is a cozy React + Vite playground for stashing the delightfully weird 
 
 All modes work within the current nest and search scope. Changing either returns to the regular hoard. Results keep their ranked order while displaying live edits. Showing a result updates its existing `lastViewed` field; nothing changes the contents or assignments of your cards. All analysis is local and deterministic, with no AI service or new dependency.
 
+### Discovery trails
+
+Follow threads from one card to another without losing your starting point. Back, Forward, and clickable breadcrumbs restore the exact ranked IDs and reasons from each step (live card content still comes from the hoard). Choosing a different thread after going back replaces the forward branch, like browser history. Previously followed anchors in the active path are marked as revisits, not blocked. Starting a fresh forage, changing scope, importing, or leaving Forage clears the trail; trails are session-only and never modify your collection. Revisiting history does not update `lastViewed` again.
+
 Run the pure discovery-engine tests with `npm test`.
 
 ## Getting started

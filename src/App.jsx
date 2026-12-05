@@ -7,6 +7,7 @@ import NestManager from './components/NestManager.jsx';
 import { generateInitialKeywords } from './utils/keywordOracle.js';
 import { loadHoard, saveHoard } from './utils/hoardStorage.js';
 import { selectForage } from './utils/forage.js';
+import { emptyTrail, appendStep, jumpToStep, currentStep, trailAnchors } from './utils/forageTrail.js';
 
 const FORAGE_MODES = [
   ['forgotten', 'Forgotten shinies'],
@@ -48,10 +49,12 @@ export default function App() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [showNestManager, setShowNestManager] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [forageCards, setForageCards] = useState(null);
+  const [trail, setTrail] = useState(emptyTrail);
   const [forageMode, setForageMode] = useState('forgotten');
-  const [activeForage, setActiveForage] = useState(null);
-  const [threadAnchor, setThreadAnchor] = useState(null);
+  const step = currentStep(trail);
+  const forageCards = step?.picks ?? null;
+  const activeForage = step?.mode ?? null;
+  const threadAnchor = step?.anchorId ?? null;
   const [importMode, setImportMode] = useState('merge');
   const inputRef = useRef(null);
   const importInputRef = useRef(null);
@@ -162,15 +165,13 @@ export default function App() {
     if (chosen.length) {
       setHoard((prev) => prev.map((card) => chosenIds.has(card.id) ? { ...card, lastViewed: viewedAt } : card));
     }
-    setActiveForage(mode);
-    setThreadAnchor(anchor?.id ?? null);
-    setForageCards(chosen);
+    setTrail(previous => appendStep(mode === 'related' ? previous : emptyTrail(), {
+      mode, anchorId: anchor?.id, picks: chosen,
+    }));
   }
 
   function exitForage() {
-    setForageCards(null);
-    setActiveForage(null);
-    setThreadAnchor(null);
+    setTrail(emptyTrail());
   }
 
   // Nest ops
@@ -240,6 +241,12 @@ export default function App() {
   const activeLabel = activeForage === 'related' ? 'Follow a thread'
     : FORAGE_MODES.find(([mode]) => mode === activeForage)?.[1];
   const scopeLabel = selectedNest === 'All' ? 'all nests' : selectedNest;
+  const visitedAnchors = trailAnchors(trail);
+  function describeStep(item) {
+    if (item.mode !== 'related') return FORAGE_MODES.find(([mode]) => mode === item.mode)?.[1] || 'Forage';
+    const source = cardsById.get(item.anchorId);
+    return (source?.text || source?.imageName || source?.link || 'Saved treasure').slice(0, 48);
+  }
 
   // Helpers for clicking/toggling a nest
   function selectNest(name) {
@@ -373,7 +380,22 @@ export default function App() {
           <h2>{activeLabel}</h2>
           <p role="status">{visibleCards.length} treasures · {scopeLabel}{searchQuery.trim() ? ' · matching your search' : ''}</p>
           {activeAnchor && activeForage === 'related' && <p>Following: {(activeAnchor.text || activeAnchor.imageName || activeAnchor.link || 'saved treasure').slice(0, 120)}</p>}
-          {activeForage !== 'related' && <button type="button" className="pill" onClick={() => startForage(activeForage)}>Forage again</button>}
+          {trail.steps.length > 1 && (
+            <nav className="trail-nav" aria-label="Discovery trail">
+              <div className="trail-controls">
+                <button type="button" className="pill" disabled={trail.index === 0} onClick={() => setTrail(previous => jumpToStep(previous, previous.index - 1))}>← Back</button>
+                <button type="button" className="pill" disabled={trail.index === trail.steps.length - 1} onClick={() => setTrail(previous => jumpToStep(previous, previous.index + 1))}>Forward →</button>
+              </div>
+              <ol className="trail-crumbs">
+                {trail.steps.map((item, index) => (
+                  <li key={index}>
+                    <button type="button" className="pill" aria-current={index === trail.index ? 'step' : undefined} onClick={() => setTrail(previous => jumpToStep(previous, index))}>{index + 1}. {describeStep(item)}</button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          {activeForage !== 'related' && <button type="button" className="pill" onClick={() => startForage(activeForage)}>Start a fresh forage</button>}
         </section>
       )}
 
@@ -390,7 +412,7 @@ export default function App() {
         customNests={customNests}
         onUpdate={updateCard}
       />
-      <button type="button" className="pill thread-button" disabled={!hasLoaded} onClick={() => startForage('related', card)}>🧵 Follow this thread</button>
+      <button type="button" className="pill thread-button" disabled={!hasLoaded} onClick={() => startForage('related', card)}>{visitedAnchors.has(card.id) ? '↩ Revisit this thread' : '🧵 Follow this thread'}</button>
       </React.Fragment>
     ))
   )}
