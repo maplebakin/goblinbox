@@ -4,8 +4,19 @@ import './GoblinBox.css';
 import GoblinInput from './components/GoblinInput.jsx';
 import GoblinCard from './components/GoblinCard.jsx';
 import NestManager from './components/NestManager.jsx';
+import ConnectionPanel from './components/ConnectionPanel.jsx';
+import MyceliumPanel from './components/MyceliumPanel.jsx';
+import { connect, disconnect, indexThreads, mergeHoard } from './utils/manualThreads.js';
 import { generateInitialKeywords } from './utils/keywordOracle.js';
 import { loadHoard, saveHoard } from './utils/hoardStorage.js';
+import { selectForage } from './utils/forage.js';
+import { emptyTrail, appendStep, jumpToStep, currentStep, trailAnchors } from './utils/forageTrail.js';
+
+const FORAGE_MODES = [
+  ['forgotten', 'Forgotten shinies'],
+  ['serendipity', 'Unexpected pairings'],
+  ['seasonal', 'Around this time'],
+];
 
 const DEFAULT_NEST_DEFS = [
   { name: 'Witchy Things', emoji: '🌙' },
@@ -41,7 +52,12 @@ export default function App() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [showNestManager, setShowNestManager] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [forageCards, setForageCards] = useState(null);
+  const [trail, setTrail] = useState(emptyTrail);
+  const [forageMode, setForageMode] = useState('forgotten');
+  const step = currentStep(trail);
+  const forageCards = step?.picks ?? null;
+  const activeForage = step?.mode ?? null;
+  const threadAnchor = step?.anchorId ?? null;
   const [importMode, setImportMode] = useState('merge');
   const inputRef = useRef(null);
   const importInputRef = useRef(null);
@@ -125,19 +141,16 @@ export default function App() {
       const importedNests = ensureNestIds(backup.nests);
       if (importMode === 'replace' && !window.confirm('Replace your current hoard and nests with this backup?')) return;
       if (importMode === 'replace') {
-        setHoard(importedCards);
+        setHoard(mergeHoard([], importedCards));
         setCustomNests(importedNests);
       } else {
-        setHoard((current) => {
-          const knownIds = new Set(current.map((card) => String(card.id)));
-          return [...current, ...importedCards.filter((card) => !knownIds.has(String(card.id)))];
-        });
+        setHoard(current => mergeHoard(current, importedCards));
         setCustomNests((current) => {
           const knownNames = new Set(current.map((nest) => nest.name.toLowerCase()));
           return [...current, ...importedNests.filter((nest) => !knownNames.has(nest.name.toLowerCase()))];
         });
       }
-      setForageCards(null);
+      exitForage();
       setSelectedNest('All');
       setSearchQuery('');
     } catch (error) {
@@ -145,14 +158,40 @@ export default function App() {
     }
   }
 
-  function startForage() {
-    const chosen = [...hoard]
-      .sort((a, b) => new Date(a.lastViewed || a.timestamp) - new Date(b.lastViewed || b.timestamp))
-      .slice(0, 5);
+  function startForage(mode = forageMode, anchor = null) {
+    const chosen = selectForage(filteredHoard, { mode, anchor, manualThreads: threadsById.get(String(anchor?.id)) || [] });
     const viewedAt = new Date().toISOString();
     const chosenIds = new Set(chosen.map((card) => card.id));
-    setHoard((prev) => prev.map((card) => chosenIds.has(card.id) ? { ...card, lastViewed: viewedAt } : card));
-    setForageCards(chosen.map((card) => ({ ...card, lastViewed: viewedAt })));
+    if (chosen.length) {
+      setHoard((prev) => prev.map((card) => chosenIds.has(card.id) ? { ...card, lastViewed: viewedAt } : card));
+    }
+    setTrail(previous => appendStep(mode === 'related' ? previous : emptyTrail(), {
+      mode, anchorId: anchor?.id, picks: chosen,
+    }));
+  }
+
+  function visitConnection(anchor, target, note) {
+    setHoard(previous => previous.map(card => card.id === target.id
+      ? { ...card, lastViewed: new Date().toISOString() } : card));
+    setTrail(previous => appendStep(previous, {
+      mode: 'connection', anchorId: anchor.id,
+      picks: [{ id: target.id, reason: note ? 'Connected by you: ' + note : 'Connected by you' }],
+    }));
+  }
+
+  function exploreMycelium(card) {
+    if (activeForage === 'mycelium' && threadAnchor === card.id) return;
+    const viewedAt = new Date().toISOString();
+    setHoard(previous => previous.map(item => item.id === card.id
+      ? { ...item, lastViewed: viewedAt } : item));
+    setTrail(previous => appendStep(previous, {
+      mode: 'mycelium', anchorId: card.id,
+      picks: [{ id: card.id, reason: 'Exploring your connections' }],
+    }));
+  }
+
+  function exitForage() {
+    setTrail(emptyTrail());
   }
 
   // Nest ops
@@ -200,6 +239,7 @@ export default function App() {
       (card.nest ?? card.mood) === target.name ? { ...card, nest: 'Unsorted' } : card
     )));
     setSelectedNest((curr) => (curr === target.name ? 'All' : curr));
+    exitForage();
   }
 
   // Filtered hoard by selected nest + live search
@@ -211,14 +251,28 @@ export default function App() {
     return matchesNest && searchable.includes(searchQuery.trim().toLowerCase());
   }), [hoard, selectedNest, searchQuery, customNests]);
 
-  // Forage view derives from the filtered hoard, so it must come after it.
-  const forageIdSet = forageCards && new Set(forageCards.map((card) => card.id));
+  // Keep ranked IDs and explanations, but render live card data.
+  const cardsById = new Map(hoard.map(card => [card.id, card]));
+  const cardsByStringId = useMemo(() => new Map(hoard.map(card => [String(card.id), card])), [hoard]);
+  const threadsById = useMemo(() => indexThreads(hoard), [hoard]);
+  const forageReasons = new Map((forageCards ?? []).map(pick => [pick.id, pick.reason]));
   const visibleCards = forageCards
-    ? hoard.filter((card) => forageIdSet.has(card.id))
+    ? forageCards.map(pick => cardsById.get(pick.id)).filter(Boolean)
     : filteredHoard;
+  const activeAnchor = cardsById.get(threadAnchor);
+  const activeLabel = activeForage === 'mycelium' ? 'Mycelium' : activeForage === 'connection' ? 'Your connection' : activeForage === 'related' ? 'Follow a thread'
+    : FORAGE_MODES.find(([mode]) => mode === activeForage)?.[1];
+  const scopeLabel = activeForage === 'mycelium' ? 'your connections · across all nests' : activeForage === 'connection' ? 'direct link · across nests' : selectedNest === 'All' ? 'all nests' : selectedNest;
+  const visitedAnchors = trailAnchors(trail);
+  function describeStep(item) {
+    if (item.mode !== 'related' && item.mode !== 'connection' && item.mode !== 'mycelium') return FORAGE_MODES.find(([mode]) => mode === item.mode)?.[1] || 'Forage';
+    const source = cardsById.get(item.anchorId);
+    return (source?.text || source?.imageName || source?.link || 'Saved treasure').slice(0, 48);
+  }
 
   // Helpers for clicking/toggling a nest
   function selectNest(name) {
+    exitForage();
     setSelectedNest((curr) => (curr === name ? 'All' : name));
   }
   function handleNestKey(e, name) {
@@ -240,7 +294,13 @@ export default function App() {
         <p className="question">What will you save?</p>
 
         <div className="topbar">
-          <button className="pill" onClick={startForage}>🔎 Forage</button>
+          <label className="forage-picker">
+            <span className="sr-only">Forage mode</span>
+            <select value={forageMode} onChange={event => setForageMode(event.target.value)}>
+              {FORAGE_MODES.map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
+            </select>
+          </label>
+          <button className="pill" disabled={!hasLoaded} onClick={() => startForage()}>🔎 Forage</button>
           <button className="pill" onClick={exportBackup}>⬇ Export</button>
           <label className="backup-import">
             <span className="sr-only">Import backup file</span>
@@ -293,7 +353,7 @@ export default function App() {
           role="button"
           tabIndex={0}
           aria-pressed={selectedNest === 'All'}
-          onClick={() => setSelectedNest('All')}
+          onClick={() => { exitForage(); setSelectedNest('All'); }}
           onKeyDown={(e) => handleNestKey(e, 'All')}
           title="Show all items"
         >
@@ -326,29 +386,64 @@ export default function App() {
 
       {/* Filter bar */}
       <section className="filter-bar">
-        {forageCards ? <span className="chip">Forage: five forgotten shinies</span> : <span className="chip">{selectedNest === 'All' ? 'Showing: All' : `Showing: ${selectedNest}`}</span>}
-        {forageCards && <button className="pill ghost" onClick={() => setForageCards(null)}>Back to hoard</button>}
+        <span className="chip">{selectedNest === 'All' ? 'Showing: All' : `Showing: ${selectedNest}`}</span>
+        {forageCards && <button className="pill ghost" onClick={exitForage}>Back to hoard</button>}
         <label className="hoard-search">
           <span className="sr-only">Search your hoard</span>
-          <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search your hoard…" />
+          <input type="search" value={searchQuery} onChange={(e) => { exitForage(); setSearchQuery(e.target.value); }} placeholder="Search your hoard…" />
         </label>
         {selectedNest !== 'All' && (
-          <button className="pill ghost" onClick={() => setSelectedNest('All')}>Clear filter</button>
+          <button className="pill ghost" onClick={() => { exitForage(); setSelectedNest('All'); }}>Clear filter</button>
         )}
       </section>
+
+      {forageCards && (
+        <section className="forage-panel" aria-label="Forage results">
+          <h2>{activeLabel}</h2>
+          <p role="status">{visibleCards.length} treasures · {scopeLabel}{activeForage !== 'connection' && activeForage !== 'mycelium' && searchQuery.trim() ? ' · matching your search' : ''}</p>
+          {activeAnchor && (activeForage === 'related' || activeForage === 'connection') && <p>Following: {(activeAnchor.text || activeAnchor.imageName || activeAnchor.link || 'saved treasure').slice(0, 120)}</p>}
+          {trail.steps.length > 1 && (
+            <nav className="trail-nav" aria-label="Discovery trail">
+              <div className="trail-controls">
+                <button type="button" className="pill" disabled={trail.index === 0} onClick={() => setTrail(previous => jumpToStep(previous, previous.index - 1))}>← Back</button>
+                <button type="button" className="pill" disabled={trail.index === trail.steps.length - 1} onClick={() => setTrail(previous => jumpToStep(previous, previous.index + 1))}>Forward →</button>
+              </div>
+              <ol className="trail-crumbs">
+                {trail.steps.map((item, index) => (
+                  <li key={index}>
+                    <button type="button" className="pill" aria-current={index === trail.index ? 'step' : undefined} onClick={() => setTrail(previous => jumpToStep(previous, index))}>{index + 1}. {describeStep(item)}</button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          {activeForage === 'mycelium' && <MyceliumPanel focusId={threadAnchor}
+            cardsById={cardsByStringId} threadsById={threadsById} onExplore={exploreMycelium} />}
+          {activeForage !== 'related' && activeForage !== 'connection' && activeForage !== 'mycelium' && <button type="button" className="pill" onClick={() => startForage(activeForage)}>Start a fresh forage</button>}
+        </section>
+      )}
 
       {/* Hoard list (filtered) */}
       <section className="hoard-list">
   {visibleCards.length === 0 ? (
-    <div style={{ opacity: 0.8, fontStyle: 'italic' }}>{forageCards ? 'Your hoard is empty. Save a shiny and come forage later.' : 'No items here yet.'}</div>
+    <div style={{ opacity: 0.8, fontStyle: 'italic' }}>{forageCards ? (activeForage === 'seasonal' ? 'No treasures from around this date in previous years, within this scope.' : activeForage === 'related' ? 'No deliberate connections, shared words or nest connections in this scope yet.' : 'No treasures in this scope. Try another nest or search.') : 'No items here yet.'}</div>
   ) : (
     visibleCards.map((card) => (
       <React.Fragment key={card.id}>
-      {forageCards && new Date(card.timestamp).getMonth() === new Date().getMonth() && new Date(card.timestamp).getDate() === new Date().getDate() && <p className="chip anniversary">✨ From this day in hoard history</p>}
+      {forageCards && activeForage !== 'mycelium' && <p className="forage-reason">✨ {forageReasons.get(card.id)}</p>}
       <GoblinCard
         card={card}
         customNests={customNests}
         onUpdate={updateCard}
+      />
+      <button type="button" className="pill thread-button" disabled={!hasLoaded} onClick={() => startForage('related', card)}>{visitedAnchors.has(card.id) ? '↩ Revisit this thread' : '🧵 Follow this thread'}</button>
+      {activeForage !== 'mycelium' && <button type="button" className="pill mycelium-entry" disabled={!hasLoaded} onClick={() => exploreMycelium(card)}>🍄 Explore Mycelium</button>}
+      <ConnectionPanel card={card} cards={hoard} cardsById={cardsByStringId}
+        links={threadsById.get(String(card.id)) || []}
+        disabled={!hasLoaded}
+        onConnect={(targetId, note) => setHoard(previous => connect(previous, card.id, targetId, note))}
+        onDisconnect={targetId => setHoard(previous => disconnect(previous, card.id, targetId))}
+        onVisit={(target, note) => visitConnection(card, target, note)}
       />
       </React.Fragment>
     ))

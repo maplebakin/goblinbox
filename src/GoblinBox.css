@@ -434,3 +434,49 @@ button[disabled] {
   border: 1px solid #4a4a3a;
   color: #f4eada;
 }
+
+/* Curiosity engine: local, explainable rediscovery */
+.forage-picker select { background: #2a2f22; color: #f4eada; border: 1px solid #947c58; border-radius: 999px; padding: .4rem .65rem; font: inherit; max-width: 100%; }
+.forage-panel { background: #3b4e3f; border: 1px solid #947c58; border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: left; }
+.forage-panel h2 { margin: 0 0 .35rem; }
+.forage-panel p { margin: .35rem 0 .65rem; overflow-wrap: anywhere; }
+.forage-reason { color: #f7e6c4; font-size: .9rem; margin: .8rem 0 .35rem; }
+.thread-button { margin: -.6rem 0 1.2rem; }
+.filter-bar { flex-wrap: wrap; }
+.forage-picker select:focus-visible, .thread-button:focus-visible, .forage-panel button:focus-visible { outline: 2px solid #d9c082; outline-offset: 3px; }
+
+/* Session trail: breadcrumbs are optional paths, never tasks. */
+.trail-nav { margin: .8rem 0; padding: .65rem 0; border-top: 1px solid #947c58; }
+.trail-controls, .trail-crumbs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.trail-crumbs { list-style: none; padding: 0; margin: .55rem 0 0; }
+.trail-crumbs li { min-width: 0; max-width: 100%; }
+.trail-crumbs button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.trail-crumbs button[aria-current="step"] { background: #d9c082; color: #2b3d2f; border-color: #d9c082; }
+
+/* User-authored links, independent of inferred similarity. */
+.connection-panel { margin: -0.5rem 0 1.25rem; }
+.connection-body { background: #303d30; border: 1px solid #947c58; border-radius: 8px; padding: .85rem; margin-top: .5rem; text-align: left; overflow-wrap: anywhere; }
+.connection-list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .6rem; }
+.connection-list li { border-bottom: 1px solid #947c58; padding-bottom: .5rem; }
+.connection-list li > button:first-child { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.connection-list p { margin: .4rem 0; }
+.connection-form, .connection-form label { display: grid; gap: .4rem; min-width: 0; }
+.connection-form { gap: .75rem; }
+.connection-form input, .connection-form select, .connection-form textarea { box-sizing: border-box; min-width: 0; width: 100%; background: #2a2f22; color: #f4eada; border: 1px solid #947c58; border-radius: 5px; padding: .5rem; font: inherit; }
+.connection-form button { justify-self: start; }
+.connection-panel button:focus-visible, .connection-form :focus-visible { outline: 2px solid #d9c082; outline-offset: 3px; }
+
+/* Mycelium: an intimate, walkable neighborhood, not a whole-hoard graph. */
+.mycelium-entry { margin: 0 0 1.2rem .4rem; }
+.mycelium-panel { padding: .8rem; background: #303d30; border-radius: 8px; border: 1px solid #947c58; }
+.mycelium-panel h3 { margin: 0; overflow-wrap: anywhere; }
+.mycelium-nest, .mycelium-preview { font-size: .85rem; color: #d3c7a0; }
+.mycelium-branches { list-style: none; margin: .85rem 0; padding: 0 0 0 .8rem; border-left: 2px solid #947c58; display: grid; gap: .7rem; }
+.mycelium-branches li { min-width: 0; position: relative; }
+.mycelium-branches li::before { content: ''; position: absolute; left: -.8rem; top: 1.15rem; width: .8rem; border-top: 1px solid #947c58; }
+.mycelium-node { display: grid; gap: .25rem; width: 100%; padding: .65rem .8rem; border: 1px solid #947c58; border-radius: 6px; background: #3b4e3f; color: #f4eada; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.mycelium-node:hover { background: #465a49; }
+.mycelium-node span { font-size: .85rem; color: #d3c7a0; }
+.mycelium-note { font-style: italic; padding-left: .5rem; }
+.mycelium-preview { padding-left: .5rem; }
+.mycelium-panel :focus-visible, .mycelium-entry:focus-visible { outline: 2px solid #d9c082; outline-offset: 3px; }
