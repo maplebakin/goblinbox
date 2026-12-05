@@ -25,6 +25,10 @@ Follow threads from one card to another without losing your starting point. Back
 
 Tie a thread between any two treasures, across nests, with an optional note about why they belong together. Threads are undirected, stored once in existing card metadata, and visible from both endpoints. Unlinking removes the relationship, not the treasures. They are distinct from inferred keyword matches: deliberate links rank first in related Forage results within the selected scope. Opening a saved link explicitly visits its target across filters, with normal trail navigation. No connections are created automatically. Backup export includes thread metadata; replace restores valid links and merge preserves existing cards and notes while importing new valid links. Older backups without threads continue to work.
 
+### Mycelium: walk your own connections
+
+Choose **Explore Mycelium** on any treasure to see its immediate neighborhood of deliberate threads, even across nest and search filters. Each branch shows your original note, its destination's nest, and a small preview of what lies beyond (excluding the immediate return). Select a neighbor to make it the new center; the existing Back, Forward and breadcrumbs work across Forage, direct links and Mycelium. Only the newly opened center updates its last-viewed date, not the previewed treasures. History revisits do not update dates. The neighborhood is calculated from live links, so edits and unlinks appear immediately. Large neighborhoods start with eight branches and can be expanded. Isolated treasures are welcome; there are no invented edges, progress meters, or new storage formats.
+
 Run the pure discovery-engine tests with `npm test`.
 
 ## Getting started
