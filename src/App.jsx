@@ -4,6 +4,8 @@ import './GoblinBox.css';
 import GoblinInput from './components/GoblinInput.jsx';
 import GoblinCard from './components/GoblinCard.jsx';
 import NestManager from './components/NestManager.jsx';
+import ConnectionPanel from './components/ConnectionPanel.jsx';
+import { connect, disconnect, indexThreads, mergeHoard } from './utils/manualThreads.js';
 import { generateInitialKeywords } from './utils/keywordOracle.js';
 import { loadHoard, saveHoard } from './utils/hoardStorage.js';
 import { selectForage } from './utils/forage.js';
@@ -138,13 +140,10 @@ export default function App() {
       const importedNests = ensureNestIds(backup.nests);
       if (importMode === 'replace' && !window.confirm('Replace your current hoard and nests with this backup?')) return;
       if (importMode === 'replace') {
-        setHoard(importedCards);
+        setHoard(mergeHoard([], importedCards));
         setCustomNests(importedNests);
       } else {
-        setHoard((current) => {
-          const knownIds = new Set(current.map((card) => String(card.id)));
-          return [...current, ...importedCards.filter((card) => !knownIds.has(String(card.id)))];
-        });
+        setHoard(current => mergeHoard(current, importedCards));
         setCustomNests((current) => {
           const knownNames = new Set(current.map((nest) => nest.name.toLowerCase()));
           return [...current, ...importedNests.filter((nest) => !knownNames.has(nest.name.toLowerCase()))];
@@ -159,7 +158,7 @@ export default function App() {
   }
 
   function startForage(mode = forageMode, anchor = null) {
-    const chosen = selectForage(filteredHoard, { mode, anchor });
+    const chosen = selectForage(filteredHoard, { mode, anchor, manualThreads: threadsById.get(String(anchor?.id)) || [] });
     const viewedAt = new Date().toISOString();
     const chosenIds = new Set(chosen.map((card) => card.id));
     if (chosen.length) {
@@ -167,6 +166,15 @@ export default function App() {
     }
     setTrail(previous => appendStep(mode === 'related' ? previous : emptyTrail(), {
       mode, anchorId: anchor?.id, picks: chosen,
+    }));
+  }
+
+  function visitConnection(anchor, target, note) {
+    setHoard(previous => previous.map(card => card.id === target.id
+      ? { ...card, lastViewed: new Date().toISOString() } : card));
+    setTrail(previous => appendStep(previous, {
+      mode: 'connection', anchorId: anchor.id,
+      picks: [{ id: target.id, reason: note ? 'Connected by you: ' + note : 'Connected by you' }],
     }));
   }
 
@@ -233,17 +241,19 @@ export default function App() {
 
   // Keep ranked IDs and explanations, but render live card data.
   const cardsById = new Map(hoard.map(card => [card.id, card]));
+  const cardsByStringId = useMemo(() => new Map(hoard.map(card => [String(card.id), card])), [hoard]);
+  const threadsById = useMemo(() => indexThreads(hoard), [hoard]);
   const forageReasons = new Map((forageCards ?? []).map(pick => [pick.id, pick.reason]));
   const visibleCards = forageCards
     ? forageCards.map(pick => cardsById.get(pick.id)).filter(Boolean)
     : filteredHoard;
   const activeAnchor = cardsById.get(threadAnchor);
-  const activeLabel = activeForage === 'related' ? 'Follow a thread'
+  const activeLabel = activeForage === 'connection' ? 'Your connection' : activeForage === 'related' ? 'Follow a thread'
     : FORAGE_MODES.find(([mode]) => mode === activeForage)?.[1];
-  const scopeLabel = selectedNest === 'All' ? 'all nests' : selectedNest;
+  const scopeLabel = activeForage === 'connection' ? 'direct link · across nests' : selectedNest === 'All' ? 'all nests' : selectedNest;
   const visitedAnchors = trailAnchors(trail);
   function describeStep(item) {
-    if (item.mode !== 'related') return FORAGE_MODES.find(([mode]) => mode === item.mode)?.[1] || 'Forage';
+    if (item.mode !== 'related' && item.mode !== 'connection') return FORAGE_MODES.find(([mode]) => mode === item.mode)?.[1] || 'Forage';
     const source = cardsById.get(item.anchorId);
     return (source?.text || source?.imageName || source?.link || 'Saved treasure').slice(0, 48);
   }
@@ -378,8 +388,8 @@ export default function App() {
       {forageCards && (
         <section className="forage-panel" aria-label="Forage results">
           <h2>{activeLabel}</h2>
-          <p role="status">{visibleCards.length} treasures · {scopeLabel}{searchQuery.trim() ? ' · matching your search' : ''}</p>
-          {activeAnchor && activeForage === 'related' && <p>Following: {(activeAnchor.text || activeAnchor.imageName || activeAnchor.link || 'saved treasure').slice(0, 120)}</p>}
+          <p role="status">{visibleCards.length} treasures · {scopeLabel}{activeForage !== 'connection' && searchQuery.trim() ? ' · matching your search' : ''}</p>
+          {activeAnchor && (activeForage === 'related' || activeForage === 'connection') && <p>Following: {(activeAnchor.text || activeAnchor.imageName || activeAnchor.link || 'saved treasure').slice(0, 120)}</p>}
           {trail.steps.length > 1 && (
             <nav className="trail-nav" aria-label="Discovery trail">
               <div className="trail-controls">
@@ -395,14 +405,14 @@ export default function App() {
               </ol>
             </nav>
           )}
-          {activeForage !== 'related' && <button type="button" className="pill" onClick={() => startForage(activeForage)}>Start a fresh forage</button>}
+          {activeForage !== 'related' && activeForage !== 'connection' && <button type="button" className="pill" onClick={() => startForage(activeForage)}>Start a fresh forage</button>}
         </section>
       )}
 
       {/* Hoard list (filtered) */}
       <section className="hoard-list">
   {visibleCards.length === 0 ? (
-    <div style={{ opacity: 0.8, fontStyle: 'italic' }}>{forageCards ? (activeForage === 'seasonal' ? 'No treasures from around this date in previous years, within this scope.' : activeForage === 'related' ? 'No shared words or nest connections in this scope yet.' : 'No treasures in this scope. Try another nest or search.') : 'No items here yet.'}</div>
+    <div style={{ opacity: 0.8, fontStyle: 'italic' }}>{forageCards ? (activeForage === 'seasonal' ? 'No treasures from around this date in previous years, within this scope.' : activeForage === 'related' ? 'No deliberate connections, shared words or nest connections in this scope yet.' : 'No treasures in this scope. Try another nest or search.') : 'No items here yet.'}</div>
   ) : (
     visibleCards.map((card) => (
       <React.Fragment key={card.id}>
@@ -413,6 +423,13 @@ export default function App() {
         onUpdate={updateCard}
       />
       <button type="button" className="pill thread-button" disabled={!hasLoaded} onClick={() => startForage('related', card)}>{visitedAnchors.has(card.id) ? '↩ Revisit this thread' : '🧵 Follow this thread'}</button>
+      <ConnectionPanel card={card} cards={hoard} cardsById={cardsByStringId}
+        links={threadsById.get(String(card.id)) || []}
+        disabled={!hasLoaded}
+        onConnect={(targetId, note) => setHoard(previous => connect(previous, card.id, targetId, note))}
+        onDisconnect={targetId => setHoard(previous => disconnect(previous, card.id, targetId))}
+        onVisit={(target, note) => visitConnection(card, target, note)}
+      />
       </React.Fragment>
     ))
   )}

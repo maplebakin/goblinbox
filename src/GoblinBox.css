@@ -452,3 +452,16 @@ button[disabled] {
 .trail-crumbs li { min-width: 0; max-width: 100%; }
 .trail-crumbs button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .trail-crumbs button[aria-current="step"] { background: #d9c082; color: #2b3d2f; border-color: #d9c082; }
+
+/* User-authored links, independent of inferred similarity. */
+.connection-panel { margin: -0.5rem 0 1.25rem; }
+.connection-body { background: #303d30; border: 1px solid #947c58; border-radius: 8px; padding: .85rem; margin-top: .5rem; text-align: left; overflow-wrap: anywhere; }
+.connection-list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .6rem; }
+.connection-list li { border-bottom: 1px solid #947c58; padding-bottom: .5rem; }
+.connection-list li > button:first-child { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.connection-list p { margin: .4rem 0; }
+.connection-form, .connection-form label { display: grid; gap: .4rem; min-width: 0; }
+.connection-form { gap: .75rem; }
+.connection-form input, .connection-form select, .connection-form textarea { box-sizing: border-box; min-width: 0; width: 100%; background: #2a2f22; color: #f4eada; border: 1px solid #947c58; border-radius: 5px; padding: .5rem; font: inherit; }
+.connection-form button { justify-self: start; }
+.connection-panel button:focus-visible, .connection-form :focus-visible { outline: 2px solid #d9c082; outline-offset: 3px; }

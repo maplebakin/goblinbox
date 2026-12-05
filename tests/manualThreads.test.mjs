@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { connect, disconnect, indexThreads, mergeHoard } from '../src/utils/manualThreads.js';
+import { selectForage } from '../src/utils/forage.js';
+const cards = [{id:10,text:'moon'},{id:'b',text:'bread'},{id:30,text:'crochet'}];
+test('links are undirected, preserve notes and do not mutate input',()=>{const next=connect(cards,10,'b',' textures ');const map=indexThreads(next);assert.deepEqual(map.get('10'),[{targetId:'b',note:'textures'}]);assert.deepEqual(map.get('b'),[{targetId:'10',note:'textures'}]);assert.equal(cards[0].manualThreads,undefined);assert.equal(next[2],cards[2]);});
+test('duplicate, self and missing-endpoint connections are no-ops',()=>{const next=connect(cards,10,'b','original');assert.equal(connect(next,'b',10,'replacement'),next);assert.equal(connect(cards,10,'10'),cards);assert.equal(connect(cards,10,'missing'),cards);});
+test('disconnect from either endpoint removes the same edge',()=>{const next=connect(cards,10,'b');assert.equal(indexThreads(disconnect(next,'b',10)).size,0);});
+test('merge keeps local card content and existing notes, imports new valid edges',()=>{const current=connect(cards,10,'b','original');const merged=mergeHoard(current,[{id:'b',text:'replacement',manualThreads:[{targetId:30,note:'new'},{targetId:10,note:'override'}]}]);assert.equal(merged.find(c=>c.id==='b').text,'bread');assert.equal(indexThreads(merged).get('10')[0].note,'original');assert.equal(indexThreads(merged).get('b').length,2);});
+test('backup round-trip preserves notes and discards malformed or dangling edges',()=>{const next=connect(cards,10,'b','textures');assert.deepEqual(indexThreads(JSON.parse(JSON.stringify(next))),indexThreads(next));assert.equal(indexThreads([{id:10,manualThreads:[null,{targetId:99,note:'missing'},{targetId:10,note:'self'}]}]).size,0);});
+test('manual links outrank inferred matches, stay within scope, and remain labelled',()=>{const pool=[{id:1,text:'moon blanket'},{id:2,text:'moon blanket'},{id:3,text:'bread'}];const options={mode:'related',anchor:pool[0],manualThreads:[{targetId:'3',note:'texture'}]};assert.deepEqual(selectForage(pool,options).map(p=>p.id),[3,2]);assert.equal(selectForage(pool,options)[0].reason,'Connected by you: texture');assert.deepEqual(selectForage(pool.slice(0,2),options).map(p=>p.id),[2]);});

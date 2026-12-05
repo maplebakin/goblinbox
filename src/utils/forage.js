@@ -21,7 +21,7 @@ function seasonalDistance(value, now) {
   const delta=Math.abs(x-y)/86400000; return Math.min(delta,366-delta);
 }
 
-export function selectForage(cards,{mode="forgotten",anchor=null,now=new Date(),limit=5}={}) {
+export function selectForage(cards,{mode="forgotten",anchor=null,now=new Date(),limit=5,manualThreads=[]}={}) {
   const ordered=[...new Map(cards.filter(c=>c&&c.id!=null).map(c=>[c.id,c])).values()].sort(byNeglect);
   const count=Math.max(0,Math.floor(limit));
   if(!count)return [];
@@ -29,8 +29,21 @@ export function selectForage(cards,{mode="forgotten",anchor=null,now=new Date(),
   if(mode==="seasonal")return ordered.map(c=>({c,d:seasonalDistance(c.timestamp,now)})).filter(x=>x.d<=21).sort((a,b)=>a.d-b.d||byNeglect(a.c,b.c)).slice(0,count).map(({c,d})=>result(c,d===0?"Saved on this date in a previous year":`Saved within ${d} calendar days of this date in a previous year`));
   if(mode==="related"){
     if(!anchor)return [];
-    const anchorWords=tokens(anchor);
-    return ordered.filter(c=>c.id!==anchor.id).map(c=>{const words=tokens(c);const shared=overlap(anchorWords,words);const same=nest(c)===nest(anchor)&&nest(c)!=="Unsorted";return {c,shared,same,score:similarity(anchorWords,words)+Number(same)*0.15};}).filter(x=>x.shared.length||x.same).sort((a,b)=>b.score-a.score||byNeglect(a.c,b.c)).slice(0,count).map(({c,shared,same})=>result(c,shared.length?`Shared words: ${shared.slice(0,4).join(", ")}${same?" · same nest":""}`:"From the same nest"));
+    const anchorWords = tokens(anchor);
+    const intentional = new Map(manualThreads.map(link => [String(link.targetId), link.note || ""]));
+    return ordered.filter(c => String(c.id) !== String(anchor.id)).map(c => {
+      const words = tokens(c);
+      const shared = overlap(anchorWords, words);
+      const same = nest(c) === nest(anchor) && nest(c) !== "Unsorted";
+      const manual = intentional.has(String(c.id));
+      return { c, shared, same, manual, score: similarity(anchorWords, words) + Number(same) * 0.15 };
+    }).filter(x => x.manual || x.shared.length || x.same)
+      .sort((a,b) => Number(b.manual) - Number(a.manual) || b.score-a.score || byNeglect(a.c,b.c))
+      .slice(0,count).map(({c,shared,same,manual}) => {
+        const note = intentional.get(String(c.id));
+        return result(c, manual ? (note ? "Connected by you: " + note : "Connected by you")
+          : shared.length ? `Shared words: ${shared.slice(0,4).join(", ")}${same?" · same nest":""}` : "From the same nest");
+      });
   }
   if(mode==="serendipity"){
     const pool=ordered.slice(), chosen=[],seen=new Set(),words=new Map(pool.map(c=>[c.id,tokens(c)]));

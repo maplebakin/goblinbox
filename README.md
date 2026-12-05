@@ -21,6 +21,10 @@ All modes work within the current nest and search scope. Changing either returns
 
 Follow threads from one card to another without losing your starting point. Back, Forward, and clickable breadcrumbs restore the exact ranked IDs and reasons from each step (live card content still comes from the hoard). Choosing a different thread after going back replaces the forward branch, like browser history. Previously followed anchors in the active path are marked as revisits, not blocked. Starting a fresh forage, changing scope, importing, or leaving Forage clears the trail; trails are session-only and never modify your collection. Revisiting history does not update `lastViewed` again.
 
+### Your connections (Resonance)
+
+Tie a thread between any two treasures, across nests, with an optional note about why they belong together. Threads are undirected, stored once in existing card metadata, and visible from both endpoints. Unlinking removes the relationship, not the treasures. They are distinct from inferred keyword matches: deliberate links rank first in related Forage results within the selected scope. Opening a saved link explicitly visits its target across filters, with normal trail navigation. No connections are created automatically. Backup export includes thread metadata; replace restores valid links and merge preserves existing cards and notes while importing new valid links. Older backups without threads continue to work.
+
 Run the pure discovery-engine tests with `npm test`.
 
 ## Getting started
