@@ -8,6 +8,17 @@ GoblinBox is a cozy React + Vite playground for stashing the delightfully weird 
 - **Drag, drop, paste** – Images, URLs, and text can all be tossed into the hoard; cards can be edited or re-assigned after the fact.
 - **Local persistence** – Your hoard and nests live in `localStorage`, so shinies are still there on refresh.
 
+## Forage: curiosity without a to-do list
+
+- **Forgotten shinies:** least recently foraged cards, using saved date for unseen cards.
+- **Unexpected pairings:** deterministic picks that favor neglected items, different nests and low word overlap. The relationship is yours to discover; the app does not claim to infer meaning.
+- **Around this time:** treasures from earlier years within 21 calendar days of today's month/day, including across New Year.
+- **Follow this thread:** start from any card and explore shared words or a shared assigned nest. No fabricated results if nothing matches.
+
+All modes work within the current nest and search scope. Changing either returns to the regular hoard. Results keep their ranked order while displaying live edits. Showing a result updates its existing `lastViewed` field; nothing changes the contents or assignments of your cards. All analysis is local and deterministic, with no AI service or new dependency.
+
+Run the pure discovery-engine tests with `npm test`.
+
 ## Getting started
 ```bash
 npm install

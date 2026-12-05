@@ -434,3 +434,13 @@ button[disabled] {
   border: 1px solid #4a4a3a;
   color: #f4eada;
 }
+
+/* Curiosity engine: local, explainable rediscovery */
+.forage-picker select { background: #2a2f22; color: #f4eada; border: 1px solid #947c58; border-radius: 999px; padding: .4rem .65rem; font: inherit; max-width: 100%; }
+.forage-panel { background: #3b4e3f; border: 1px solid #947c58; border-radius: 8px; padding: 1rem; margin: 1rem 0; text-align: left; }
+.forage-panel h2 { margin: 0 0 .35rem; }
+.forage-panel p { margin: .35rem 0 .65rem; overflow-wrap: anywhere; }
+.forage-reason { color: #f7e6c4; font-size: .9rem; margin: .8rem 0 .35rem; }
+.thread-button { margin: -.6rem 0 1.2rem; }
+.filter-bar { flex-wrap: wrap; }
+.forage-picker select:focus-visible, .thread-button:focus-visible, .forage-panel button:focus-visible { outline: 2px solid #d9c082; outline-offset: 3px; }
